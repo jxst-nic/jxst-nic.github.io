@@ -1,47 +1,47 @@
 [
   {
-    "title": "Now Playing Upgrade",
-    "description": "Cover art, progress bar and a cleaner mini-player for desktop and mobile.",
+    "title": "Mini player",
+    "description": "Fit the cover and playback controls on one line on my phone.",
     "tags": [
       "Music",
       "UI"
     ]
   },
   {
-    "title": "Project Editor",
-    "description": "A small local editor that updates the JSON files without touching code.",
+    "title": "Project editor",
+    "description": "Add projects from a local form without editing JSON by hand.",
     "tags": [
       "Tool",
       "JSON"
     ]
   },
   {
-    "title": "Theme Switcher",
-    "description": "Switch between cyber, clean, minimal and glass themes with one button.",
+    "title": "Theme switcher",
+    "description": "Let visitors choose a theme and remember it for next time.",
     "tags": [
       "Design",
       "CSS"
     ]
   },
   {
-    "title": "Public Notes",
-    "description": "Short notes about useful tech things, tools and experiments.",
+    "title": "Public notes",
+    "description": "Share the fixes I always end up looking up twice.",
     "tags": [
       "Notes",
       "IT"
     ]
   },
   {
-    "title": "Status Card",
-    "description": "A tiny status area for current focus, updates or what is being built next.",
+    "title": "Work in progress",
+    "description": "Show what I’m working on this week.",
     "tags": [
       "Status",
       "Widget"
     ]
   },
   {
-    "title": "Better Contact Backend",
-    "description": "A free Cloudflare Worker endpoint so messages and files can be received safely.",
+    "title": "Upload progress",
+    "description": "Show how much of an attachment has been uploaded.",
     "tags": [
       "Cloudflare",
       "Contact"

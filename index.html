@@ -42,9 +42,9 @@
   <main>
   <section class="hero hero-home">
     <div class="hero-copy reveal">
-      <p class="eyebrow"><span></span>Personal website • tech playground</p>
-      <h1>Hi, I’m Nic.<br><span>I turn ideas into clean, useful things.</span></h1>
-      <p class="hero-text">A clean space for my projects, ideas, experiments and things I enjoy creating. Simple to read, easy to expand, and built to feel good on every screen.</p>
+      <p class="eyebrow"><span></span>Nicbytes</p>
+      <h1>Hi, I’m Nic.<br><span>I build websites and Windows tools.</span></h1>
+      <p class="hero-text">This is where I share what I’m working on. Put on a song while you look around. It’ll keep playing as you switch pages.</p>
       <div class="hero-actions">
         <a class="button primary" href="projects.html">View projects</a>
         <a class="button ghost" href="ideas.html">See ideas</a>
@@ -52,18 +52,16 @@
     </div>
 
     <div class="hero-panel reveal delay-1">
-      <div class="status-card glass-block">
-        <div class="status-top">
-          <span class="status-light"></span>
-          <span>nicbytes.is-a.dev</span>
-        </div>
-        <h2>Personal build space</h2>
-        <p>Website, music, background video, project pages and a working contact form — all shaped into one smooth personal hub.</p>
+      <div class="status-card glass-block" id="presence">
+        <div class="status-top"><span class="status-light"></span>Discord</div>
+        <h2 id="presence-state" role="status">Checking status…</h2>
+        <p id="presence-activity" hidden></p>
+        <a class="discord-link" href="https://discord.com/users/587959801645105152">My Discord profile ↗</a>
       </div>
       <div class="quick-grid">
-        <a href="projects.html"><strong>Projects</strong><span>Things I build</span></a>
-        <a href="ideas.html"><strong>Ideas</strong><span>Stuff for later</span></a>
-        <a href="about.html"><strong>About</strong><span>Quick overview</span></a>
+        <a href="projects.html"><strong>Projects</strong><span>Scripts and websites</span></a>
+        <a href="ideas.html"><strong>Ideas</strong><span>My wish list</span></a>
+        <a href="about.html"><strong>About</strong><span>A bit about me</span></a>
         <a href="contact.html"><strong>Contact</strong><span>Send a message</span></a>
       </div>
     </div>
@@ -71,23 +69,13 @@
 
   <section class="section split-section reveal">
     <div class="section-heading">
-      <p class="eyebrow"><span></span>Overview</p>
-      <h2>A smoother overview with more room, cleaner sections and better readability.</h2>
+      <p class="eyebrow"><span></span>Behind the scenes</p>
+      <h2>Three things I built for Nicbytes</h2>
     </div>
     <div class="cards three feature-cards">
-      <article class="card"><h3>Clean pages</h3><p>Home, Projects, Ideas, About and Contact are separated so the website is easier to read and extend later.</p></article>
-      <article class="card"><h3>Live testing</h3><p>The Flask test server can scan your music folder, save contact messages and show everything in the local admin page.</p></article>
-      <article class="card"><h3>Responsive design</h3><p>The layout scales for desktop, tablet and phone while keeping the main content easy to read.</p></article>
-    </div>
-  </section>
-
-  <section class="section showcase reveal">
-    <div class="glass-block showcase-card">
-      <div>
-        <p class="eyebrow"><span></span>Built for upgrades</p>
-        <h2>Start simple, then add whatever fits.</h2>
-      </div>
-      <p>The site is made to grow: add projects through JSON, drop MP3s into the music folder, change ideas whenever you want and keep testing everything until it somehow works.</p>
+      <article class="card"><h3>Music player</h3><p>The player reads the title, artist and cover straight from each MP3.</p></article>
+      <article class="card"><h3>Video shuffle</h3><p>The clips in the background play in a different order each time you visit.</p></article>
+      <article class="card"><h3>Playlist scripts</h3><p>I drop new files into a folder and run a script to add them to the site.</p></article>
     </div>
   </section>
 
@@ -127,6 +115,7 @@
     </div>
   </aside>
 
+  <script src="contact-config.js"></script>
   <script src="script.js" defer></script>
   
 </body>

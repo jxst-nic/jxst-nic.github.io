@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="login"><header><b>Nicbytes{% if not guest %} <span>Studio</span>{% endif %}</b><a href="/">Zur Website</a></header>
+<h1>{{ "Privater Zugang" if guest else "Admin einrichten" if setup else "Willkommen zurück" }}</h1>
+{{ notices() }}
+<section><form method="post">{{ token() }}
+{% if setup %}
+<p>Öffne Microsoft Authenticator und wähle <strong>+ → Anderes Konto</strong>. Scanne den QR-Code und bewahre den Eintrag sicher auf.</p>
+<img src="/admin/qr" alt="QR-Code für Authenticator">
+{% endif %}
+<label>{{ "Neues Admin-Passwort" if setup else "Passwort" }}<input type="password" name="password" required maxlength="256" minlength="{{ 12 if setup else 1 }}" autocomplete="{{ 'new-password' if setup else 'current-password' }}"></label>
+{% if setup %}<label>Wiederholen · mindestens 12 Zeichen<input type="password" name="confirm" required autocomplete="new-password"></label>{% endif %}
+{% if not guest %}<label>Authenticator-Code<input name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code" placeholder="000000"></label>{% endif %}
+{% if guest %}<p>Eine Anmeldung zählt als eine Nutzung und gilt eine Stunde.</p>{% endif %}
+<button>{{ "Einrichtung abschließen" if setup else "Anmelden" }}</button></form></section></div>
+{% endblock %}

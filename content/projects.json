@@ -1,7 +1,7 @@
 [
   {
-    "title": "Automation Tools",
-    "description": "Small scripts and helpers that make repetitive tasks faster and cleaner.",
+    "title": "Playlist scripts",
+    "description": "Two PowerShell scripts build playlists from my music and video folders.",
     "tags": [
       "PowerShell",
       "Python",
@@ -9,8 +9,8 @@
     ]
   },
   {
-    "title": "Web Experiments",
-    "description": "Landing pages, UI ideas, music widgets and interactive browser components.",
+    "title": "Nicbytes player",
+    "description": "I built a player that keeps the same song going while you browse.",
     "tags": [
       "HTML",
       "CSS",
@@ -18,8 +18,8 @@
     ]
   },
   {
-    "title": "Systems Lab",
-    "description": "Public notes and experiments around systems, networking and useful IT workflows.",
+    "title": "Systems lab",
+    "description": "Notes from my experiments with Windows and networking.",
     "tags": [
       "IT",
       "Networking",
@@ -27,8 +27,8 @@
     ]
   },
   {
-    "title": "Personal Dashboard",
-    "description": "A future dashboard for status, links, notes and small tools in one place.",
+    "title": "Personal dashboard",
+    "description": "A start page I’m planning for my links, notes and tools.",
     "tags": [
       "Dashboard",
       "API",

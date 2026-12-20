@@ -1,14 +1,15 @@
+const managed=document.body.dataset;
 const GITHUB_USERNAME="jxst-nic";
 const GITHUB_REPO="jxst-nic.github.io";
 const MUSIC_FOLDER="music";
 const BACKGROUND_VIDEO_FOLDER="background_videos";
-const START_VOLUME=0.05;
+const START_VOLUME=Number(managed.volume??0.05);
 const VOLUME_STEP=0.05;
-const PLAY_IN_ORDER=false;
-const RANDOMIZE_BACKGROUND_VIDEOS=true;
+const PLAY_IN_ORDER=managed.ordered==="1";
+const RANDOMIZE_BACKGROUND_VIDEOS=managed.ordered!=="1";
 const TRACK_FADE_MS=1200;
 const AUTO_NEXT_FADE_SECONDS=2.4;
-const LOAD_COVERS_FROM_INTERNET=true;
+const LOAD_COVERS_FROM_INTERNET=!managed.server;
 const ITUNES_COVER_COUNTRY="DE";
 const ITUNES_COVER_TIMEOUT=7000;
 
@@ -40,7 +41,7 @@ const coverFallback=document.getElementById("track-cover-fallback");
 const ctx=canvas?.getContext("2d");
 if(volume){volume.step=String(VOLUME_STEP);volume.value=String(START_VOLUME);}
 
-function isLocalPreview(){return ["localhost","127.0.0.1",""] .includes(location.hostname)}
+function isLocalPreview(){return !!managed.server || ["localhost","127.0.0.1",""] .includes(location.hostname)}
 function cleanFileName(src){return decodeURIComponent(src.split("/").pop()).replace(/\.[^/.]+$/," ").replace(/[_]+/g," ").replace(/\s+/g," ").trim()}
 function parseName(src){const n=cleanFileName(src);const p=n.split(/\s[-–—]\s/);if(p.length>=2)return{artist:p[0].trim(),title:p.slice(1).join(" - ").trim()};return{artist:"Unknown artist",title:n}}
 async function loadFromGitHub(){const r=await fetch(`https://api.github.com/repos/${GITHUB_USERNAME}/${GITHUB_REPO}/contents/${MUSIC_FOLDER}`,{headers:{Accept:"application/vnd.github+json"}});if(!r.ok)throw new Error("GitHub API unavailable");const files=await r.json();return files.filter(f=>f.type==="file"&&/\.mp3$/i.test(f.name)).sort((a,b)=>a.name.localeCompare(b.name)).map(f=>({src:`${MUSIC_FOLDER}/${encodeURIComponent(f.name)}`}))}
@@ -56,7 +57,7 @@ async function loadFromJson(){
   });
 }
 async function loadFromFlask(){
-  const r=await fetch("/api/music",{cache:"no-store"});
+  const r=await fetch("api/music",{cache:"no-store"});
   if(!r.ok)throw new Error("Flask music API unavailable");
   const d=await r.json();
   return (d.tracks||[]).map(x=>{
@@ -82,7 +83,7 @@ function normalizeBackgroundVideoItem(item){
   return typeof item==="string"?{src:encodedSrc,name:encodedSrc.split("/").pop()}:{...item,src:encodedSrc};
 }
 async function loadBackgroundVideosFromFlask(){
-  const r=await fetch("/api/background-videos",{cache:"no-store"});
+  const r=await fetch("api/background-videos",{cache:"no-store"});
   if(!r.ok)throw new Error("Flask background video API unavailable");
   const d=await r.json();
   return (d.videos||[]).map(normalizeBackgroundVideoItem).filter(Boolean);
@@ -113,6 +114,7 @@ async function loadBackgroundVideosFromScript(){
   return (window.NIC_BACKGROUND_VIDEOS||[]).map(normalizeBackgroundVideoItem).filter(Boolean);
 }
 async function loadBackgroundVideos(){
+  if(managed.server) return loadBackgroundVideosFromFlask().catch(()=>[]);
   const loaders=isLocalPreview()
     ?[loadBackgroundVideosFromFlask,loadBackgroundVideosFromJson,loadBackgroundVideosFromScript]
     :[loadBackgroundVideosFromGitHub,loadBackgroundVideosFromJson,loadBackgroundVideosFromScript];
@@ -202,7 +204,27 @@ async function initBackgroundVideos(){
   backgroundVideo.addEventListener("error",handleBackgroundVideoError);
   playBackgroundVideo();
 }
-async function initPlaylist(){try{playlist=isLocalPreview()?await loadFromFlask():await loadFromGitHub()}catch{try{playlist=await loadFromJson()}catch{playlist=[]}}if(!playlist.length){if(titleEl)titleEl.textContent="No music found";if(metaEl)metaEl.textContent=isLocalPreview()?"Add MP3 files to the music folder":"Add MP3 files to the music folder";return}buildOrder();playlist.forEach((_,i)=>readTags(i));currentIndex=order[0]??0;loadTrack(currentIndex);tryQuietAutoplay();}
+async function loadTrackCredits() {
+  try {
+    const response = await fetch("content/tracks.json");
+    if (response.ok) return await response.json();
+  } catch {}
+  return {};
+}
+async function initPlaylist(){
+  const credits = loadTrackCredits();
+try{playlist=isLocalPreview()?await loadFromFlask():await loadFromGitHub()}catch{try{playlist=await loadFromJson()}catch{playlist=[]}}if(!playlist.length){if(managed.server)document.querySelector(".music-player")?.setAttribute("style","display:none!important");if(titleEl)titleEl.textContent="No music found";if(metaEl)metaEl.textContent="Try again later";return}
+  const labels = await credits;
+  for (const track of playlist) {
+    const label = labels[decodeURIComponent(track.src.split("/").pop())];
+    if (label) {
+      track.artist = label.artist;
+      track.title = label.title;
+    }
+  }
+  buildOrder();
+  playlist.forEach((_,i)=>readTags(i));
+  currentIndex=order[0]??0;loadTrack(currentIndex);if(managed.autoplay!=="0")tryQuietAutoplay();}
 function buildOrder(){order=playlist.map((_,i)=>i);if(!PLAY_IN_ORDER){for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}}}
 function pictureToDataUrl(picture){
   if(!picture||!picture.data||!picture.format)return"";
@@ -397,7 +419,7 @@ function loadOnlineCover(i){
 function readTags(i){
   const track=playlist[i];
   if(!track||tagsCache.get(i)?.loaded||tagsLoading.has(i))return;
-  const fallback=parseName(track.src);
+  const fallback={...parseName(track.name ? encodeURIComponent(track.name) : track.src), ...track};
   tagsCache.set(i,{...fallback,cover:track.cover||"",loaded:false});
   tagsLoading.add(i);
   fetch(track.src,{cache:"no-store"})
@@ -536,64 +558,102 @@ playBtn?.addEventListener("click",toggle);nextBtn?.addEventListener("click",next
 audioEl.addEventListener("ended",()=>next(true));audioEl.addEventListener("play",updateUi);audioEl.addEventListener("pause",updateUi);
 audioEl.addEventListener("timeupdate",()=>{updateProgress();handleAutoNextFade();});audioEl.addEventListener("loadedmetadata",updateProgress);
 
-async function loadJsonCards(listId, type){const el=document.getElementById(listId);if(!el)return;const source=el.dataset.source;try{const r=await fetch(source,{cache:"no-store"});if(!r.ok)throw new Error("load failed");const items=await r.json();el.innerHTML=items.map((item,index)=> type==="projects"?`<article class="project-card"><div class="project-number">${String(index+1).padStart(2,"0")}</div><div><h2>${escapeHtml(item.title)}</h2><p>${escapeHtml(item.description)}</p><div class="tags">${(item.tags||[]).map(t=>`<span>${escapeHtml(t)}</span>`).join("")}</div></div></article>`:`<article class="card"><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.description)}</p><div class="tags">${(item.tags||[]).map(t=>`<span>${escapeHtml(t)}</span>`).join("")}</div></article>`).join("");}catch{el.innerHTML='<article class="card"><h3>Could not load content</h3><p>Check the JSON file path and syntax.</p></article>';}}
+async function loadJsonCards(listId, type){const el=document.getElementById(listId);if(!el)return;const source=el.dataset.source;try{const r=await fetch(source,{cache:"no-store"});if(!r.ok)throw new Error("load failed");const items=await r.json();el.innerHTML=items.map((item,index)=> type==="projects"?`<article class="project-card"><div class="project-number">${String(index+1).padStart(2,"0")}</div><div><h2>${escapeHtml(item.title)}</h2><p>${escapeHtml(item.description)}</p><div class="tags">${(item.tags||[]).map(t=>`<span>${escapeHtml(t)}</span>`).join("")}</div></div></article>`:`<article class="card"><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.description)}</p><div class="tags">${(item.tags||[]).map(t=>`<span>${escapeHtml(t)}</span>`).join("")}</div></article>`).join("");}catch{el.innerHTML='<article class="card"><h3>Could not load content</h3><p>Please try again later.</p></article>';}}
 function escapeHtml(str=""){return String(str).replace(/[&<>'"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#039;",'"':"&quot;"}[c]))}
 
-let contactConfigPromise=null;
-function ensureContactConfig(){
-  if(window.NIC_CONTACT)return Promise.resolve();
-  if(contactConfigPromise)return contactConfigPromise;
-  contactConfigPromise=new Promise(resolve=>{
-    const existing=document.querySelector('script[src="contact-config.js"]');
-    if(existing){
-      existing.addEventListener("load",resolve,{once:true});
-      existing.addEventListener("error",resolve,{once:true});
-      setTimeout(resolve,0);
+function bindContactForm() {
+  const form = document.getElementById("contact-form");
+  if (!form || form.dataset.bound) return;
+  form.dataset.bound = "true";
+  const status = form.querySelector("#contact-status");
+  const submit = form.querySelector("button");
+  const local = managed.server ? managed.server==="local" : isLocalPreview();
+  const endpoint = local ? "/api/contact" : window.NIC_CONTACT?.endpoint;
+  status.textContent = local ? "Messages are delivered to my website inbox." : "Messages and attachments go to my private Discord channel.";
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    const body = new FormData(form);
+    const files = Array.from(form.elements.files.files);
+    for (const key of ["name", "message"]) {
+      const value = body.get(key).trim();
+      if (!value) {
+        status.textContent = "Please enter your name and message.";
+        form.elements.namedItem(key).focus();
+        return;
+      }
+      body.set(key, value);
+    }
+    if (files.length > 8 || files.reduce((total,file) => total + file.size, 0) > 8000000) {
+      status.textContent = "Choose up to 8 files totalling no more than 8 MB.";
       return;
     }
-    const script=document.createElement("script");
-    script.src="contact-config.js";
-    script.onload=resolve;
-    script.onerror=resolve;
-    document.head.appendChild(script);
-  });
-  return contactConfigPromise;
-}
-function bindContactForm(){
-  const contactForm=document.getElementById("contact-form");
-  const contactStatus=document.getElementById("contact-status");
-  if(!contactForm||contactForm.dataset.bound)return;
-  contactForm.dataset.bound="true";
-  ensureContactConfig();
-  contactForm.addEventListener("submit",async(event)=>{
-    event.preventDefault();
-    await ensureContactConfig();
-    const name=String(document.getElementById("contact-name")?.value||"").trim();
-    const message=String(document.getElementById("contact-message")?.value||"").trim();
-    const files=[...(document.getElementById("contact-files")?.files||[])];
-    if(!name||!message){if(contactStatus)contactStatus.textContent="Please enter a name and a message.";return}
-    const formData=new FormData(contactForm);
-    formData.set("name",name);
-    formData.set("message",message);
-    if(contactStatus)contactStatus.textContent="Sending...";
-    try{
-      const result=await sendContact({formData});
-      if(result.ok){contactForm.reset();if(contactStatus)contactStatus.textContent=result.mode==="local"?"Message saved locally in Flask. Open /admin to view it.":"Message sent."}
-      else throw new Error("not configured");
-    }catch{
-      saveLocalContact({name,message,files});
-      if(contactStatus)contactStatus.textContent="Saved as local test. Add your endpoint in contact-config.js to receive online messages.";
+    if (!files.length) body.delete("files");
+    const fields = form.querySelectorAll("input,textarea,button");
+    fields.forEach(field => field.disabled = true);
+    status.textContent = "Sending…";
+    try {
+      if (!endpoint) throw new Error();
+      const response = await fetch(endpoint, {method:"POST", body, signal:AbortSignal.timeout(45000)});
+      const result = await response.json();
+      if (!response.ok || result.ok !== true) throw new Error();
+      if (!local && (result.fileFallback || result.filesSent < files.length)) {
+        status.textContent = "Your message arrived, but some attachments didn’t. Please send those via Discord.";
+        return;
+      }
+      form.reset();
+      status.textContent = local ? "Thanks! Your message has been received." : "Thanks! Your message has been sent.";
+    } catch {
+      status.textContent = "I couldn’t confirm delivery. Your message is still here. Try again or reach me on Discord.";
+    } finally {
+      fields.forEach(field => field.disabled = false);
     }
   });
 }
-function getContactEndpoint(){const endpoint=String((window.NIC_CONTACT||{}).endpoint||"").trim();return endpoint&&endpoint!=="PASTE_CLOUDFLARE_WORKER_URL_HERE"?endpoint:""}
-async function sendContact({formData}){const endpoint=getContactEndpoint();if(endpoint){const r=await fetch(endpoint,{method:"POST",body:formData});return{ok:r.ok,mode:"worker"}}if(isLocalPreview()){const r=await fetch("/api/contact",{method:"POST",body:formData});return{ok:r.ok,mode:"local"}}return{ok:false,mode:"missing"}}
-function saveLocalContact({name,message,files}){const key="nicbytes-local-contact-tests";let items=[];try{items=JSON.parse(localStorage.getItem(key)||"[]")}catch{}items.push({name,message,files:files.map(f=>({name:f.name,size:f.size,type:f.type})),createdAt:new Date().toISOString()});localStorage.setItem(key,JSON.stringify(items,null,2))}
+
+let presenceTimer, presenceRequest;
+function watchPresence() {
+  clearTimeout(presenceTimer);
+  presenceRequest?.abort();
+  const card = document.getElementById("presence");
+  if (!card || document.hidden) return;
+  const labels = {online:"Online", idle:"Away", dnd:"Do not disturb", offline:"Offline"};
+  const request = new AbortController();
+  presenceRequest = request;
+  async function refresh() {
+    let state = "unknown", activity = "";
+    try {
+      const response = await fetch("https://api.lanyard.rest/v1/users/" + (managed.discord || "587959801645105152"), {
+        cache:"no-store", signal:AbortSignal.any([request.signal, AbortSignal.timeout(8000)])
+      });
+      const {success,data} = await response.json();
+      if (!response.ok || !success || !Object.hasOwn(labels, data.discord_status)) throw new Error();
+      state = data.discord_status;
+      const game = data.activities?.find(item => item.type === 0);
+      if (state !== "offline") {
+        if (game) activity = "Playing " + game.name;
+        else if (data.listening_to_spotify && data.spotify) activity = "Listening to " + data.spotify.song + " by " + data.spotify.artist;
+      }
+    } catch {
+      state = "unknown";
+    }
+    if (request.signal.aborted || !card.isConnected) return;
+    card.dataset.state = state;
+    card.querySelector("#presence-state").textContent = labels[state] || "Status unavailable";
+    const line = card.querySelector("#presence-activity");
+    line.textContent = activity;
+    line.hidden = !activity;
+    presenceTimer = setTimeout(refresh, 30000);
+  }
+  refresh();
+}
+document.addEventListener("visibilitychange", watchPresence);
 
 function initPageFeatures(){
   loadJsonCards("projects-list","projects");
   loadJsonCards("ideas-list","ideas");
   bindContactForm();
+  watchPresence();
   ensureBackgroundVideoPlaying();
 }
 const INTERNAL_PAGES=new Set(["index.html","projects.html","ideas.html","about.html","contact.html"]);
@@ -635,6 +695,9 @@ async function navigateToPage(url,{push=true}={}){
     currentMain.replaceWith(nextMain);
     document.title=nextDocument.title||document.title;
     updateMetaDescription(nextDocument);
+    document.querySelector('meta[name="robots"]')?.remove();
+    const robots = nextDocument.querySelector('meta[name="robots"]');
+    if (robots) document.head.append(robots);
     updateActiveNav(nextUrl);
     if(push)history.pushState({page:pageNameFromUrl(nextUrl)},"",nextUrl.href);
     initPageFeatures();
@@ -665,4 +728,25 @@ function setupInternalNavigation(){
 window.addEventListener("resize",resizeCanvas);
 window.addEventListener("pageshow",ensureBackgroundVideoPlaying);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)ensureBackgroundVideoPlaying();});
-resizeCanvas();draw();initBackgroundVideos();initPlaylist();initPageFeatures();setupInternalNavigation();
+resizeCanvas();draw();initBackgroundVideos();
+initPlaylist();
+initPageFeatures();
+setupInternalNavigation();
+
+if (managed.taps) {
+  let taps = [];
+  document.querySelector('.brand').addEventListener('click', event => {
+    if (pageNameFromUrl(location.href)!=='index.html') return;
+    event.preventDefault();
+    taps = taps.filter(t=>performance.now()-t<4000);
+    taps.push(performance.now());
+    if(taps.length>=Number(managed.taps)) location.assign('/enter');
+  });
+}
+if (managed.private) {
+  addEventListener('pageshow', event=>{if(event.persisted) location.reload()});
+  setInterval(async()=>{
+    try { if(!(await fetch('/room/check')).ok) location.replace('/enter'); }
+    catch { location.replace('/enter'); }
+  },15000);
+}

@@ -1,14 +1,3 @@
-// Cloudflare Worker contact endpoint for Nicbytes.
-//
-// Cloudflare setup:
-// 1. Deploy this file as your Worker.
-// 2. Set this Worker secret/environment variable in Cloudflare:
-//    DISCORD_WEBHOOK_URL = your Discord webhook URL
-// 3. Paste the deployed Worker URL into contact-config.js.
-//
-// Keep DISCORD_WEBHOOK_URL out of frontend files. GitHub Pages should only know
-// the Worker URL, never the Discord webhook URL.
-
 const ALLOWED_ORIGINS = new Set([
   "https://nicbytes.is-a.dev",
   "https://jxst-nic.github.io",

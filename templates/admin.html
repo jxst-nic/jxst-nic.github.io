@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block body %}
+<header><b>Nicbytes <span>Studio</span></b><div class="row"><a href="{{ '/room/' if area=='private' else '/' }}{{ page }}" target="_blank" rel="noopener">Vorschau ↗</a><form method="post" action="/logout">{{ token() }}<button class="secondary">Abmelden</button></form></div></header>
+<nav>{% for k,v in tabs.items() %}<a class="{{ 'active' if tab==k }}" href="?area={{ area }}&tab={{ k }}">{{ v }}</a>{% endfor %}</nav>
+{% if tab in ['pages','media','settings'] %}
+<nav>{% for k,v in [('main','Hauptseite'),('private','Privater Bereich')] %}<a class="{{ 'active' if area==k }}" href="?area={{ k }}&tab={{ tab }}&page={{ page }}">{{ v }}</a>{% endfor %}</nav>
+{% endif %}
+{{ notices() }}
+{% if tab=='pages' %}
+<h1>{{ pages[page] }} bearbeiten</h1>
+<nav>{% for k,v in pages.items() %}<a class="{{ 'active' if page==k }}" href="?area={{ area }}&page={{ k }}">{{ v }}</a>{% endfor %}</nav>
+<p>Änderungen erscheinen direkt auf dem lokalen Server. Ein leeres Textfeld stellt das Original wieder her.</p>
+<form method="post">{{ token() }}
+<section><h2>Seiteninhalt</h2>
+{% for field in fields %}{% if loop.index0==0 %}<details><summary>Seitentitel und Navigation</summary>{% endif %}
+{% if loop.index0==8 %}</details>{% endif %}
+{% if loop.index0!=2 %}
+<label>{{ field|truncate(64) }}{% if field|length>55 %}<textarea name="t{{ loop.index0 }}" rows="3">{{ values.get(loop.index0|string,field) }}</textarea>{% else %}<input name="t{{ loop.index0 }}" value="{{ values.get(loop.index0|string,field) }}">{% endif %}</label>
+{% endif %}
+{% endfor %}</section>
+{% if rows is not none %}<section><h2>Einträge</h2><p>Zum Entfernen den Titel leeren. Unten kannst du einen neuen Eintrag ergänzen.</p>
+{% for item in rows+[{}] %}<div class="line"><label>Titel<input name="title" value="{{ item.title }}"></label><label>Beschreibung<textarea name="desc">{{ item.description }}</textarea></label><label>Tags, mit Komma getrennt<input name="tags" value="{{ item.tags|default([])|join(', ') }}"></label></div>{% endfor %}</section>{% endif %}
+<div class="row save"><button name="action" value="text">Änderungen speichern</button><a href="?area={{ area }}&page={{ page }}">Verwerfen</a></div></form>
+<details><summary>Original wiederherstellen</summary><form method="post">{{ token() }}<button class="danger" name="action" value="reset">Diese Seite zurücksetzen</button></form></details>
+{% elif tab=='media' %}
+<h1>Mediathek</h1><section><form method="post" enctype="multipart/form-data" action="/admin/upload?area={{ area }}">{{ token() }}
+<label>MP3, MP4 oder WebM · bis 500 MB pro Upload<input type="file" name="files" multiple accept=".mp3,.mp4,.webm" required></label>
+<p>Neue Dateien sind zunächst nur im ausgewählten Bereich aktiv. Die mitgelieferten GitHub-Dateien bleiben öffentlich.</p><button>Hochladen</button></form></section>
+<form method="post">{{ token() }}
+{% for kind,items in media.items() %}<section><h2>{{ "Musik" if kind=="music" else "Hintergrundvideos" }}</h2><p>Häkchen setzen zum Abspielen. Kleinere Nummern kommen zuerst. Die Reihenfolge gilt für beide Bereiche.</p>
+{% for item in items %}<div class="line"><input type="hidden" name="key" value="{{ item.id }}"><div class="row"><label class="fill"><input type="checkbox" name="on_{{ item.id }}" {{ 'checked' if item[area] }}>{{ item.name }}</label><input aria-label="Position" type="number" min="0" max="9999" name="pos_{{ item.id }}" value="{{ item.pos }}"></div>
+<details><summary>Vorschau · {{ 'Hauptseite ' if item.main }}{{ 'Privat' if item.private }}</summary>
+{% if kind=='music' %}<audio controls preload="none" src="/admin/media/{{ item.id|urlencode }}"></audio>{% else %}<video controls preload="none" src="/admin/media/{{ item.id|urlencode }}"></video>{% endif %}
+{% if item.id.startswith('uploads/') %}<button class="danger" form="delete{{ item.id[8:40] }}">Upload aus beiden Bereichen löschen</button>{% endif %}</details></div>{% endfor %}</section>{% endfor %}
+<div class="save"><button name="action" value="media">Playlists speichern</button></div></form>
+{% for items in media.values() %}{% for item in items if item.id.startswith('uploads/') %}<form id="delete{{ item.id[8:40] }}" method="post">{{ token() }}<input type="hidden" name="action" value="remove"><input type="hidden" name="id" value="{{ item.id }}"></form>{% endfor %}{% endfor %}
+{% elif tab=='settings' %}
+<h1>Design & Player</h1><form method="post">{{ token() }}<section>
+<label>Name im Logo<input name="brand" value="{{ config.brand }}" maxlength="36" required></label>
+<label>Akzentfarbe<input type="color" name="accent" value="{{ config.accent }}"></label>
+<label>Discord-ID<input name="discord" value="{{ config.discord }}" pattern="[0-9]{16,21}" required></label>
+<label>Startlautstärke in Prozent<input name="volume" type="number" min="0" max="100" required value="{{ config.volume }}"></label>
+<label><input name="autoplay" type="checkbox" {{ 'checked' if config.autoplay }}>Musik automatisch starten</label>
+<label><input name="ordered" type="checkbox" {{ 'checked' if config.ordered }}>Musik und Videos der Reihe nach statt zufällig abspielen</label>
+<button name="action" value="settings">Einstellungen speichern</button></section></form>
+{% elif tab=='access' %}
+<h1>Privater Bereich</h1><div class="split"><section><h2>Eingang</h2><form method="post">{{ token() }}
+<label><input type="checkbox" name="enabled" {{ 'checked' if enabled }}>Gastzugang freischalten</label>
+<label>Klicks aufs Logo in 4 Sekunden<input type="number" name="taps" value="{{ taps }}" min="3" max="12"></label>
+<p>Auf der Startseite oder direkt über <a href="/enter">/enter</a>. Ausschalten beendet alle Gast-Sitzungen.</p><button name="action" value="entrance">Übernehmen</button></form></section>
+<section><h2>Neues Gastpasswort</h2><form method="post">{{ token() }}
+<label>Interne Bezeichnung<input required name="label" placeholder="z. B. Einladung für Alex"></label>
+<label>Passwort · mindestens 10 Zeichen<input type="password" name="password" autocomplete="new-password" minlength="10" maxlength="256" required></label>
+<label>Erlaubte Anmeldungen<input type="number" min="1" max="10000" value="1" required name="limit"></label><button name="action" value="pass">Zugang erstellen</button></form></section></div>
+<section><h2>Vergebene Zugänge</h2><p>Jede Anmeldung gilt eine Stunde. Passwörter werden nur als Prüfwerte gespeichert.</p>
+{% for row in passes %}<form class="row line" method="post">{{ token() }}<input type="hidden" name="id" value="{{ row.id }}"><strong class="fill">{{ row.label }}</strong>{{ row.remaining }} von {{ row.total }} übrig {% if row.revoked %}Gesperrt{% else %}<button class="danger" name="action" value="revoke">Sperren</button>{% endif %}</form>{% else %}Noch keine Gastpasswörter.{% endfor %}</section>
+{% elif tab=='inbox' %}
+<h1>Postfach</h1><p>Nachrichten an diesen lokalen Server. Die statische GitHub-Seite sendet weiterhin über den Discord-Worker.</p>
+{% for m in messages %}<section><small>{{ m.created_at }}</small><h2>{{ m.name }}</h2><pre>{{ m.message }}</pre>{% for file in m.files %}<a href="{{ file.url }}" download>{{ file.name }}</a> {% endfor %}</section>{% else %}<section>Keine Nachrichten</section>{% endfor %}
+{% else %}
+<h1>Admin-Passwort ändern</h1><section><form method="post">{{ token() }}
+<label>Aktuelles Passwort<input type="password" name="current" required autocomplete="current-password"></label>
+<label>Neues Passwort<input type="password" name="password" required minlength="12" maxlength="256" autocomplete="new-password"></label>
+<label>Wiederholen<input type="password" name="confirm" required autocomplete="new-password"></label>
+<label>Frischer Authenticator-Code<input name="otp" pattern="[0-9]{6}" required></label><p>Beendet alle anderen Sitzungen. Die Authenticator-Verknüpfung bleibt erhalten.</p><button name="action" value="account">Passwort ändern</button></form></section>
+{% endif %}
+{% endblock %}
